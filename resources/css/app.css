@@ -1,9 +1,111 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/dm-sans';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+/* `dark:` utilities follow the same switch as the tokens below (class on <html>). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Pages use bg-bg / bg-surface / text-fg / text-muted / border-line ...
+ * and never hard-code colors, so changing the look (or adding a theme) is one edit here.
+ * The `dark` class on <html> is set before first paint by the script in app.blade.php.
+ */
+:root {
+    /* Soft gray page, white cards (cards sit ON the page, so they need almost no border). */
+    --bg: #f0f1f0;
+    --surface: #ffffff;
+    --surface-2: #f2f3f2;
+    --line: #d8dbd8;
+    --fg: #16171a;
+    --muted: #585c61;
+    --faint: #8b9096;
+    --accent: #16171a;
+    --accent-fg: #ffffff;
+    --brand: #8f7ff5;
+    --brand-fg: #ffffff;
+    --mint: #b8f2a2;
+    --mint-fg: #16241a;
+    --tint-mint: #d9f7cd;
+    --tint-lilac: #e4defc;
+    --tint-peach: #fbe8bd;
+    --nav: #16171a;
+    --nav-fg: #a3a7ad;
+    --danger: #dc2626;
+    --warn: #b45309;
+}
+
+.dark {
+    --bg: #0c0d0e;
+    --surface: #17181a;
+    --surface-2: #222326;
+    --line: #35363b;
+    --fg: #f4f5f5;
+    --muted: #a6aaaf;
+    --faint: #7b8087;
+    --accent: #f4f5f5;
+    --accent-fg: #0c0d0e;
+    --brand: #a99cf8;
+    --brand-fg: #14102e;
+    --mint: #b8f2a2;
+    --mint-fg: #16241a;
+    --tint-mint: #243a2a;
+    --tint-lilac: #302b4d;
+    --tint-peach: #433a22;
+    --nav: #26272b;
+    --nav-fg: #9a9ea4;
+    --danger: #f87171;
+    --warn: #fbbf24;
+}
+
+@theme inline {
+    --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+    /* Rounder corners everywhere: the existing rounded-xl / rounded-2xl classes pick these up. */
+    --radius-lg: 0.875rem;
+    --radius-xl: 1.25rem;
+    --radius-2xl: 1.5rem;
+    --radius-3xl: 1.75rem;
+
+    --color-bg: var(--bg);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-line: var(--line);
+    --color-fg: var(--fg);
+    --color-muted: var(--muted);
+    --color-faint: var(--faint);
+    --color-accent: var(--accent);
+    --color-accent-fg: var(--accent-fg);
+    --color-brand: var(--brand);
+    --color-brand-fg: var(--brand-fg);
+    --color-mint: var(--mint);
+    --color-mint-fg: var(--mint-fg);
+    --color-tint-mint: var(--tint-mint);
+    --color-tint-lilac: var(--tint-lilac);
+    --color-tint-peach: var(--tint-peach);
+    --color-nav: var(--nav);
+    --color-nav-fg: var(--nav-fg);
+    --color-danger: var(--danger);
+    --color-warn: var(--warn);
+}
+
+html,
+body,
+#root {
+    min-height: 100%;
+}
+
+body {
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    /* keep content clear of the iPhone notch / home bar when installed */
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Visible keyboard focus everywhere, in both themes. */
+:focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 2px;
 }
