@@ -7,6 +7,7 @@ use App\Contracts\FitnessAssistant;
 use App\Contracts\MachineAnalyzer;
 use App\Contracts\MealEstimator;
 use App\Contracts\PlateScanner;
+use App\Contracts\SupplementAdvisor;
 use App\Services\AnthropicKeyChecker;
 use App\Services\AppSettings;
 use App\Services\Assistant\ClaudeFitnessAssistant;
@@ -17,6 +18,8 @@ use App\Services\Scanning\ClaudePlateScanner;
 use App\Services\Scanning\MockMachineAnalyzer;
 use App\Services\Scanning\MockMealEstimator;
 use App\Services\Scanning\MockPlateScanner;
+use App\Services\Supplements\ClaudeSupplementAdvisor;
+use App\Services\Supplements\MockSupplementAdvisor;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -89,6 +92,20 @@ class AppServiceProvider extends ServiceProvider
             $settings = $this->app->make(AppSettings::class);
 
             return new ClaudeMachineAnalyzer($settings->anthropicKey(), $settings->model());
+        });
+
+        $this->app->bind(SupplementAdvisor::class, function () {
+            if (config('fitness.scan.driver') === 'mock') {
+                if ($this->app->isProduction()) {
+                    throw new RuntimeException('SCAN_DRIVER=mock is not allowed in production.');
+                }
+
+                return new MockSupplementAdvisor;
+            }
+
+            $settings = $this->app->make(AppSettings::class);
+
+            return new ClaudeSupplementAdvisor($settings->anthropicKey(), $settings->model());
         });
 
         $this->app->bind(KeyChecker::class, AnthropicKeyChecker::class);

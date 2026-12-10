@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, ApiError } from './api';
 import { Button, Field, Notice } from './ui';
+import { cmToFeetInches, displayToCm, displayToKg, feetInchesToCm, kgToDisplay, useUnits } from './units';
 
 const SEXES = [
     ['male', 'Male'],
@@ -51,11 +52,15 @@ const text = (v) => (v == null ? '' : String(v));
  * `initial` is the saved profile when editing, or what the app already knows the first time.
  */
 export default function AssistantProfileForm({ initial, editing, onSaved, onCancel }) {
+    const { weightUnit, isHeightFt } = useUnits();
+    const initFtIn = cmToFeetInches(initial?.height_cm);
     const [form, setForm] = useState({
         sex: initial?.sex ?? '',
         age: text(initial?.age),
         height_cm: text(initial?.height_cm),
-        weight_kg: text(initial?.weight_kg),
+        height_ft: initFtIn.ft,
+        height_in: initFtIn.inches,
+        weight: kgToDisplay(initial?.weight_kg, weightUnit),
         goal: initial?.goal ?? '',
         level: initial?.level ?? '',
         health_notes: initial?.health_notes ?? '',
@@ -69,7 +74,9 @@ export default function AssistantProfileForm({ initial, editing, onSaved, onCanc
     const fieldError = (key) => error?.errors?.[key]?.[0];
     const num = (v) => (v.trim() === '' ? null : Number(v.replace(',', '.')));
 
-    const complete = form.sex && form.age && form.height_cm && form.weight_kg && form.goal && form.level && consent;
+    const resolvedHeightCm = isHeightFt ? feetInchesToCm(form.height_ft, form.height_in) : displayToCm(form.height_cm, 'cm');
+    const resolvedWeightKg = displayToKg(form.weight, weightUnit);
+    const complete = form.sex && form.age && resolvedHeightCm != null && resolvedWeightKg != null && form.goal && form.level && consent;
 
     async function submit(e) {
         e.preventDefault();
@@ -80,10 +87,12 @@ export default function AssistantProfileForm({ initial, editing, onSaved, onCanc
             const data = await api('/assistant/profile', {
                 method: 'PUT',
                 body: {
-                    ...form,
+                    sex: form.sex,
                     age: num(form.age),
-                    height_cm: num(form.height_cm),
-                    weight_kg: num(form.weight_kg),
+                    height_cm: resolvedHeightCm,
+                    weight_kg: resolvedWeightKg,
+                    goal: form.goal,
+                    level: form.level,
                     health_notes: form.health_notes.trim() || null,
                     consent,
                 },
@@ -106,11 +115,17 @@ export default function AssistantProfileForm({ initial, editing, onSaved, onCanc
 
             <Choice label="Are you male or female?" options={SEXES} value={form.sex} onChange={set('sex')} error={fieldError('sex')} />
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className={`grid gap-3 ${isHeightFt ? 'grid-cols-2' : 'grid-cols-3'}`}>
                 <Field label="Age" inputMode="numeric" value={form.age} onChange={typed('age')} error={fieldError('age')} placeholder="years" />
-                <Field label="Height (cm)" inputMode="decimal" value={form.height_cm} onChange={typed('height_cm')} error={fieldError('height_cm')} placeholder="cm" />
-                <Field label="Weight (kg)" inputMode="decimal" value={form.weight_kg} onChange={typed('weight_kg')} error={fieldError('weight_kg')} placeholder="kg" />
+                {!isHeightFt && <Field label="Height (cm)" inputMode="decimal" value={form.height_cm} onChange={typed('height_cm')} error={fieldError('height_cm')} placeholder="cm" />}
+                <Field label={`Weight (${weightUnit})`} inputMode="decimal" value={form.weight} onChange={typed('weight')} error={fieldError('weight_kg')} placeholder={weightUnit} />
             </div>
+            {isHeightFt && (
+                <div className="grid grid-cols-2 gap-3">
+                    <Field label="Height (ft)" inputMode="numeric" value={form.height_ft} onChange={typed('height_ft')} error={fieldError('height_cm')} placeholder="ft" />
+                    <Field label="Height (in)" inputMode="decimal" value={form.height_in} onChange={typed('height_in')} placeholder="in" />
+                </div>
+            )}
 
             <Choice label="What is your goal?" options={GOALS} value={form.goal} onChange={set('goal')} error={fieldError('goal')} />
             <Choice label="Exercise experience" options={LEVELS} value={form.level} onChange={set('level')} error={fieldError('level')} />

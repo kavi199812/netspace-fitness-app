@@ -31,6 +31,11 @@ return [
         'daily_limit' => (int) env('ASSISTANT_DAILY_LIMIT', 40),
     ],
 
+    'supplements' => [
+        // Supplement guides one customer can generate per day (free of scan credits).
+        'daily_limit' => (int) env('SUPPLEMENT_DAILY_LIMIT', 10),
+    ],
+
     'anthropic' => [
         // Server-side only. Never sent to the browser.
         'key' => env('ANTHROPIC_API_KEY'),

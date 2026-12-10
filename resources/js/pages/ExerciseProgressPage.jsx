@@ -4,7 +4,8 @@ import { api } from '../api';
 import ExerciseInfoButton from '../ExerciseInfo';
 import { prettyDate, shortDate } from '../dates';
 import { Notice, Screen } from '../ui';
-import { EQUIPMENT, fmtDuration, kg, label, MUSCLES, setText } from '../workouts';
+import { formatVolume, formatWeight, useUnits } from '../units';
+import { EQUIPMENT, fmtDuration, label, MUSCLES, setText } from '../workouts';
 
 const CHART_SESSIONS = 12;
 
@@ -44,6 +45,7 @@ function Bars({ items }) {
 
 export default function ExerciseProgressPage() {
     const { id } = useParams();
+    const { weightUnit } = useUnits();
     const [data, setData] = useState(null);
     const [error, setError] = useState(null);
 
@@ -63,7 +65,7 @@ export default function ExerciseProgressPage() {
 
     // What the chart shows depends on how the exercise is tracked.
     const chart = {
-        weight_reps: { title: 'Estimated 1-rep max (kg)', value: (s) => s.est_1rm, text: (s) => `${kg(s.est_1rm)} kg` },
+        weight_reps: { title: `Estimated 1-rep max (${weightUnit})`, value: (s) => s.est_1rm, text: (s) => formatWeight(s.est_1rm, weightUnit) },
         reps: { title: 'Most reps in one set', value: (s) => s.max_reps, text: (s) => `${s.max_reps} reps` },
         time: { title: 'Longest hold or effort', value: (s) => s.max_duration_sec, text: (s) => fmtDuration(s.max_duration_sec) },
     }[t];
@@ -86,9 +88,9 @@ export default function ExerciseProgressPage() {
                     <div className="mb-4 grid grid-cols-2 gap-3">
                         {t === 'weight_reps' && (
                             <>
-                                <Record n={0} title="Heaviest set" value={`${kg(records.max_weight_kg)} kg`} />
-                                <Record n={1} title="Best est. 1-rep max" value={`${kg(records.best_1rm)} kg`} />
-                                <Record n={2} title="Best session volume" value={`${Math.round(records.best_volume_kg).toLocaleString()} kg`} />
+                                <Record n={0} title="Heaviest set" value={formatWeight(records.max_weight_kg, weightUnit)} />
+                                <Record n={1} title="Best est. 1-rep max" value={formatWeight(records.best_1rm, weightUnit)} />
+                                <Record n={2} title="Best session volume" value={formatVolume(records.best_volume_kg, weightUnit)} />
                                 <Record title="Most reps in a set" value={records.max_reps} />
                             </>
                         )}
@@ -108,7 +110,7 @@ export default function ExerciseProgressPage() {
                             <li key={`${s.workout_id}-${s.date}`}>
                                 <Link to={`/workouts/${s.workout_id}`} className="block rounded-2xl bg-surface px-4 py-3 shadow-sm shadow-black/5 hover:shadow-md">
                                     <div className="text-fg">{prettyDate(s.date)}</div>
-                                    <div className="text-xs text-muted">{s.sets.map((x) => setText(t, x)).join('  ·  ')}</div>
+                                    <div className="text-xs text-muted">{s.sets.map((x) => setText(t, x, weightUnit)).join('  ·  ')}</div>
                                 </Link>
                             </li>
                         ))}

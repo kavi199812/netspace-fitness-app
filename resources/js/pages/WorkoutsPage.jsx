@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { prettyDate, todayStr } from '../dates';
 import { Button, Notice, Screen } from '../ui';
+import { formatVolume, useUnits } from '../units';
 import { LEVEL_LABEL, PLACE_LABEL } from '../workouts';
 
 const CHIP = 'rounded-full bg-white/60 px-2.5 py-0.5 text-xs font-medium text-fg dark:bg-black/25';
@@ -13,6 +14,7 @@ const SHOWN = 4;
 
 export default function WorkoutsPage() {
     const navigate = useNavigate();
+    const { weightUnit } = useUnits();
     const [routines, setRoutines] = useState(null);
     const [workouts, setWorkouts] = useState(null);
     const [hasMore, setHasMore] = useState(false);
@@ -139,7 +141,7 @@ export default function WorkoutsPage() {
                                 <div className="text-fg">{w.name || 'Workout'}</div>
                                 <div className="text-xs text-muted">
                                     {prettyDate(w.performed_on)} · {w.exercise_count} exercise{w.exercise_count === 1 ? '' : 's'} · {w.set_count} set{w.set_count === 1 ? '' : 's'}
-                                    {w.volume_kg > 0 ? ` · ${Math.round(w.volume_kg).toLocaleString()} kg` : ''}
+                                    {w.volume_kg > 0 ? ` · ${formatVolume(w.volume_kg, weightUnit)}` : ''}
                                 </div>
                             </div>
                             {!w.finished && <span className={CHIP}>In progress</span>}

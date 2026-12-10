@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { Button, Field, Notice, Screen, Select } from '../ui';
+import { cmToFeetInches, displayToCm, displayToKg, feetInchesToCm, kgToDisplay, useUnits } from '../units';
 
 const num = (v) => (String(v).trim() === '' ? null : Number(String(v).replace(',', '.')));
 
 export default function GoalsPage() {
     const navigate = useNavigate();
+    const { weightUnit, isHeightFt } = useUnits();
     const [loaded, setLoaded] = useState(false);
     const [goals, setGoals] = useState({ calories: '', protein_g: '', carbs_g: '', fat_g: '' });
-    const [body, setBody] = useState({ sex: 'female', age: '', height_cm: '', weight_kg: '', activity: 'light', goal: 'maintain' });
+    const [body, setBody] = useState({ sex: 'female', age: '', height_cm: '', height_ft: '', height_in: '', weight: '', activity: 'light', goal: 'maintain' });
     const [suggestion, setSuggestion] = useState(null);
     const [calcError, setCalcError] = useState(null);
     const [error, setError] = useState(null);
@@ -20,11 +22,14 @@ export default function GoalsPage() {
             .then((data) => {
                 if (data.goals) setGoals(Object.fromEntries(Object.entries(data.goals).map(([k, v]) => [k, String(v)])));
                 if (data.profile?.sex) {
+                    const { ft, inches } = cmToFeetInches(data.profile.height_cm);
                     setBody({
                         sex: data.profile.sex,
                         age: data.profile.age ?? '',
                         height_cm: data.profile.height_cm ?? '',
-                        weight_kg: data.profile.weight_kg ?? '',
+                        height_ft: ft,
+                        height_in: inches,
+                        weight: kgToDisplay(data.profile.weight_kg, weightUnit),
                         activity: data.profile.activity ?? 'light',
                         goal: data.profile.goal ?? 'maintain',
                     });
@@ -32,10 +37,19 @@ export default function GoalsPage() {
             })
             .catch(() => {})
             .finally(() => setLoaded(true));
-    }, []);
+    }, [weightUnit]);
 
     const setG = (key) => (e) => setGoals({ ...goals, [key]: e.target.value });
     const setB = (key) => (e) => setBody({ ...body, [key]: e.target.value });
+
+    const bodyPayload = () => ({
+        sex: body.sex,
+        age: num(body.age),
+        height_cm: isHeightFt ? feetInchesToCm(body.height_ft, body.height_in) : displayToCm(body.height_cm, 'cm'),
+        weight_kg: displayToKg(body.weight, weightUnit),
+        activity: body.activity,
+        goal: body.goal,
+    });
 
     async function calculate() {
         setBusy('calc');
@@ -45,7 +59,7 @@ export default function GoalsPage() {
         try {
             const res = await api('/goals/calculate', {
                 method: 'POST',
-                body: { ...body, age: num(body.age), height_cm: num(body.height_cm), weight_kg: num(body.weight_kg) },
+                body: bodyPayload(),
             });
             setSuggestion(res.suggestion);
         } catch (e) {
@@ -70,7 +84,8 @@ export default function GoalsPage() {
         setBusy('save');
         setError(null);
 
-        const hasBody = body.age !== '' && body.height_cm !== '' && body.weight_kg !== '';
+        const bp = bodyPayload();
+        const hasBody = bp.age != null && bp.height_cm != null && bp.weight_kg != null;
 
         try {
             await api('/goals', {
@@ -80,7 +95,7 @@ export default function GoalsPage() {
                     protein_g: num(goals.protein_g),
                     carbs_g: num(goals.carbs_g),
                     fat_g: num(goals.fat_g),
-                    profile: hasBody ? { ...body, age: num(body.age), height_cm: num(body.height_cm), weight_kg: num(body.weight_kg) } : null,
+                    profile: hasBody ? bp : null,
                 },
             });
             navigate('/food');
@@ -119,11 +134,17 @@ export default function GoalsPage() {
                 <option value="female">Female</option>
                 <option value="male">Male</option>
             </Select>
-            <div className="grid grid-cols-3 gap-3">
+            <div className={`grid gap-3 ${isHeightFt ? 'grid-cols-2' : 'grid-cols-3'}`}>
                 <Field label="Age" inputMode="numeric" value={body.age} onChange={setB('age')} error={ce('age')} />
-                <Field label="Height (cm)" inputMode="decimal" value={body.height_cm} onChange={setB('height_cm')} error={ce('height_cm')} />
-                <Field label="Weight (kg)" inputMode="decimal" value={body.weight_kg} onChange={setB('weight_kg')} error={ce('weight_kg')} />
+                {!isHeightFt && <Field label="Height (cm)" inputMode="decimal" value={body.height_cm} onChange={setB('height_cm')} error={ce('height_cm')} />}
+                <Field label={`Weight (${weightUnit})`} inputMode="decimal" value={body.weight} onChange={setB('weight')} error={ce('weight_kg')} />
             </div>
+            {isHeightFt && (
+                <div className="grid grid-cols-2 gap-3">
+                    <Field label="Height (ft)" inputMode="numeric" value={body.height_ft} onChange={setB('height_ft')} error={ce('height_cm')} />
+                    <Field label="Height (in)" inputMode="decimal" value={body.height_in} onChange={setB('height_in')} />
+                </div>
+            )}
             <Select label="Activity" value={body.activity} onChange={setB('activity')}>
                 <option value="sedentary">Little or no exercise</option>
                 <option value="light">Light (1-3 days a week)</option>

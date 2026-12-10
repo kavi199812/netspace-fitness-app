@@ -16,7 +16,12 @@ use App\Http\Controllers\PlanDayExerciseController;
 use App\Http\Controllers\RoutineController;
 use App\Http\Controllers\MachineGuideController;
 use App\Http\Controllers\MealEstimateController;
+use App\Http\Controllers\OnboardingController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProgressPhotoController;
 use App\Http\Controllers\ScanController;
+use App\Http\Controllers\SupplementGuideController;
+use App\Http\Controllers\WeeklyCheckinController;
 use App\Http\Controllers\WorkoutController;
 use App\Http\Controllers\WorkoutExerciseController;
 use App\Http\Controllers\WorkoutSetController;
@@ -33,6 +38,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('api')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/login/pin', [AuthController::class, 'loginWithPin'])->middleware('throttle:15,1');
 
     Route::middleware('auth')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
@@ -58,9 +64,33 @@ Route::prefix('api')->group(function () {
                 Route::get('/machine-guides', [MachineGuideController::class, 'index']);
                 Route::get('/machine-guides/{machineGuide}', [MachineGuideController::class, 'show']);
 
+                Route::get('/supplement-guides', [SupplementGuideController::class, 'index']);
+                Route::post('/supplement-guides', [SupplementGuideController::class, 'store'])->middleware('throttle:10,1');
+                Route::get('/supplement-guides/{supplementGuide}', [SupplementGuideController::class, 'show']);
+                Route::post('/supplement-guides/{supplementGuide}/ask', [SupplementGuideController::class, 'ask'])->middleware('throttle:20,1');
+                Route::delete('/supplement-guides/{supplementGuide}', [SupplementGuideController::class, 'destroy']);
+
                 Route::get('/body', [BodyEntryController::class, 'index']);
                 Route::post('/body', [BodyEntryController::class, 'store'])->middleware('throttle:60,1');
                 Route::delete('/body/{bodyEntry}', [BodyEntryController::class, 'destroy']);
+
+                Route::post('/onboarding', [OnboardingController::class, 'store'])->middleware('throttle:20,1');
+                Route::get('/profile', [ProfileController::class, 'show']);
+                Route::put('/profile', [ProfileController::class, 'update'])->middleware('throttle:30,1');
+                Route::patch('/profile/units', [ProfileController::class, 'updateUnits'])->middleware('throttle:60,1');
+                Route::get('/profile/avatar', [ProfileController::class, 'avatar']);
+                Route::post('/profile/avatar', [ProfileController::class, 'uploadAvatar'])->middleware('throttle:20,1');
+                Route::delete('/profile/avatar', [ProfileController::class, 'deleteAvatar'])->middleware('throttle:20,1');
+                Route::put('/profile/pin', [ProfileController::class, 'updatePin'])->middleware('throttle:10,1');
+                Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:10,1');
+
+                Route::get('/checkin', [WeeklyCheckinController::class, 'show']);
+                Route::post('/checkin', [WeeklyCheckinController::class, 'store'])->middleware('throttle:20,1');
+
+                Route::get('/progress-photos', [ProgressPhotoController::class, 'index']);
+                Route::post('/progress-photos', [ProgressPhotoController::class, 'store'])->middleware('throttle:20,1');
+                Route::get('/progress-photos/{progressPhoto}/image', [ProgressPhotoController::class, 'image']);
+                Route::delete('/progress-photos/{progressPhoto}', [ProgressPhotoController::class, 'destroy']);
 
                 Route::get('/food-log', [FoodLogController::class, 'index']);
                 Route::get('/food-log/summary', [FoodLogController::class, 'summary']);

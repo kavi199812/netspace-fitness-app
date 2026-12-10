@@ -28,6 +28,13 @@ const GridIcon = () => (
     </svg>
 );
 
+const UserIcon = () => (
+    <svg {...ICON}>
+        <circle cx="12" cy="8.5" r="3.5" />
+        <path d="M5.5 19.5c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5" />
+    </svg>
+);
+
 // Buttons sit inside the capsule, so they use the page color to stand out from it.
 const PILL = 'inline-flex items-center gap-2 rounded-full bg-surface-2 text-sm font-semibold text-fg transition hover:bg-line';
 
@@ -37,6 +44,8 @@ export default function AppHeader() {
     const { pathname } = useLocation();
     // Customers get the bottom tab bar instead; the shop owner still needs a way back to the admin menu.
     const showMenu = user?.is_admin && pathname !== '/';
+    const showProfile = user && !user.is_admin && user.is_active && user.access_status === 'approved' && !user.needs_onboarding;
+    const onProfile = pathname === '/profile';
     const next = theme === 'dark' ? 'light' : 'dark';
 
     return (
@@ -57,6 +66,34 @@ export default function AppHeader() {
                             <Link to="/" className={`${PILL} h-10 px-4`}>
                                 <GridIcon />
                                 Menu
+                            </Link>
+                        )}
+                        {showProfile && (
+                            <Link
+                                to="/profile"
+                                aria-label="My profile"
+                                title="My profile"
+                                className={`relative inline-flex size-10 items-center justify-center rounded-full transition ${
+                                    user.avatar_url
+                                        ? onProfile
+                                            ? 'ring-2 ring-brand ring-offset-2 ring-offset-surface'
+                                            : 'ring-1 ring-line hover:ring-brand'
+                                        : onProfile
+                                            ? 'bg-accent text-accent-fg'
+                                            : 'bg-surface-2 text-fg hover:bg-line'
+                                }`}
+                            >
+                                {user.avatar_url ? (
+                                    <img src={user.avatar_url} alt={user.name} className="size-full rounded-full object-cover" />
+                                ) : (
+                                    <UserIcon />
+                                )}
+                                {user.checkin_due && (
+                                    <span
+                                        aria-label="Weekly check-in due"
+                                        className="absolute right-0 top-0 size-2.5 rounded-full bg-brand ring-2 ring-surface"
+                                    />
+                                )}
                             </Link>
                         )}
                         <button onClick={toggle} aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`} className={`${PILL} size-10 justify-center`}>

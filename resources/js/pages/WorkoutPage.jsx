@@ -5,7 +5,8 @@ import { prettyDate } from '../dates';
 import ExerciseInfoButton from '../ExerciseInfo';
 import ExercisePicker from '../ExercisePicker';
 import { Button, Notice, Screen } from '../ui';
-import { kg, label, MUSCLES, sessionVolume, setPayload, setText } from '../workouts';
+import { formatVolume, kgToDisplay, useUnits } from '../units';
+import { label, MUSCLES, sessionVolume, setPayload, setText } from '../workouts';
 
 const INPUT = 'w-full rounded-xl border border-line bg-bg px-2 py-1.5 text-center text-fg outline-none focus:border-fg';
 
@@ -15,13 +16,13 @@ const GRID = {
     reps: 'grid grid-cols-[1.75rem_1fr_5rem_2rem] items-center gap-2',
     time: 'grid grid-cols-[1.75rem_1fr_6rem_2rem] items-center gap-2',
 };
-const HEAD = {
-    weight_reps: ['#', 'Last time', 'kg', 'reps', ''],
+const headFor = (tracking, weightUnit) => ({
+    weight_reps: ['#', 'Last time', weightUnit, 'reps', ''],
     reps: ['#', 'Last time', 'reps', ''],
     time: ['#', 'Last time', 'seconds', ''],
-};
+}[tracking]);
 
-function SetFields({ tracking, vals, onChange, onBlur }) {
+function SetFields({ tracking, vals, onChange, onBlur, weightUnit }) {
     const field = (key, aria) => (
         <input
             inputMode="decimal"
@@ -33,19 +34,19 @@ function SetFields({ tracking, vals, onChange, onBlur }) {
         />
     );
 
-    if (tracking === 'weight_reps') return <>{field('weight', 'Weight in kg')}{field('reps', 'Reps')}</>;
+    if (tracking === 'weight_reps') return <>{field('weight', `Weight in ${weightUnit}`)}{field('reps', 'Reps')}</>;
     if (tracking === 'reps') return field('reps', 'Reps');
 
     return field('sec', 'Seconds');
 }
 
 /** A logged set. Edit the numbers and leave the box: it saves itself. */
-function SetRow({ index, tracking, set, previous, onSaved, onDelete }) {
-    const [vals, setVals] = useState({ weight: set.weight_kg ?? '', reps: set.reps ?? '', sec: set.duration_sec ?? '' });
+function SetRow({ index, tracking, set, previous, onSaved, onDelete, unit, weightUnit }) {
+    const [vals, setVals] = useState({ weight: kgToDisplay(set.weight_kg, unit), reps: set.reps ?? '', sec: set.duration_sec ?? '' });
     const [err, setErr] = useState(null);
 
     async function commit() {
-        const body = setPayload(tracking, vals);
+        const body = setPayload(tracking, vals, unit);
         if (!body) return setErr('Enter numbers');
 
         const same =
@@ -65,8 +66,8 @@ function SetRow({ index, tracking, set, previous, onSaved, onDelete }) {
         <li>
             <div className={GRID[tracking]}>
                 <span className="text-sm text-muted">{index + 1}</span>
-                <span className="truncate text-xs text-faint">{previous ? setText(tracking, previous) : '—'}</span>
-                <SetFields tracking={tracking} vals={vals} onChange={setVals} onBlur={commit} />
+                <span className="truncate text-xs text-faint">{previous ? setText(tracking, previous, unit) : '—'}</span>
+                <SetFields tracking={tracking} vals={vals} onChange={setVals} onBlur={commit} weightUnit={weightUnit} />
                 <button aria-label={`Delete set ${index + 1}`} className="text-muted hover:text-danger" onClick={onDelete}>
                     ✕
                 </button>
@@ -77,6 +78,7 @@ function SetRow({ index, tracking, set, previous, onSaved, onDelete }) {
 }
 
 function ExerciseCard({ entry, update, onRemove }) {
+    const { weightUnit } = useUnits();
     const { exercise, sets, previous } = entry;
     const t = exercise.tracking;
 
@@ -84,13 +86,13 @@ function ExerciseCard({ entry, update, onRemove }) {
     const [draft, setDraft] = useState(() => {
         const base = sets[sets.length - 1] ?? previous[sets.length] ?? previous[previous.length - 1] ?? {};
 
-        return { weight: base.weight_kg ?? '', reps: base.reps ?? '', sec: base.duration_sec ?? '' };
+        return { weight: kgToDisplay(base.weight_kg, weightUnit), reps: base.reps ?? '', sec: base.duration_sec ?? '' };
     });
     const [err, setErr] = useState(null);
     const [busy, setBusy] = useState(false);
 
     async function add() {
-        const body = setPayload(t, draft);
+        const body = setPayload(t, draft, weightUnit);
         if (!body) return setErr('Enter the numbers for this set first.');
 
         setBusy(true);
@@ -136,7 +138,7 @@ function ExerciseCard({ entry, update, onRemove }) {
             </div>
 
             <div className={`${GRID[t]} mb-1 text-center text-xs text-faint`}>
-                {HEAD[t].map((h, i) => (
+                {headFor(t, weightUnit).map((h, i) => (
                     <span key={i} className={i === 1 ? 'text-left' : ''}>
                         {h}
                     </span>
@@ -151,6 +153,8 @@ function ExerciseCard({ entry, update, onRemove }) {
                         tracking={t}
                         set={s}
                         previous={previous[i]}
+                        unit={weightUnit}
+                        weightUnit={weightUnit}
                         onSaved={(saved) => update((e) => ({ ...e, sets: e.sets.map((x) => (x.id === saved.id ? saved : x)) }))}
                         onDelete={() => removeSet(s)}
                     />
@@ -159,8 +163,8 @@ function ExerciseCard({ entry, update, onRemove }) {
 
             <div className={`${GRID[t]} mt-2`} onKeyDown={(e) => e.key === 'Enter' && !busy && add()}>
                 <span className="text-sm text-faint">{sets.length + 1}</span>
-                <span className="truncate text-xs text-faint">{previous[sets.length] ? setText(t, previous[sets.length]) : '—'}</span>
-                <SetFields tracking={t} vals={draft} onChange={setDraft} />
+                <span className="truncate text-xs text-faint">{previous[sets.length] ? setText(t, previous[sets.length], weightUnit) : '—'}</span>
+                <SetFields tracking={t} vals={draft} onChange={setDraft} weightUnit={weightUnit} />
                 <button aria-label="Add set" disabled={busy} onClick={add} className="flex size-8 items-center justify-center rounded-full bg-accent text-accent-fg disabled:opacity-50">
                     ＋
                 </button>
@@ -173,6 +177,7 @@ function ExerciseCard({ entry, update, onRemove }) {
 export default function WorkoutPage() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { weightUnit } = useUnits();
 
     const [w, setW] = useState(null);
     const [name, setName] = useState('');
@@ -273,7 +278,7 @@ export default function WorkoutPage() {
             />
             <p className="mb-5 text-sm text-muted">
                 {prettyDate(w.performed_on)} · {totalSets} set{totalSets === 1 ? '' : 's'}
-                {volume > 0 ? ` · ${Math.round(volume).toLocaleString()} kg lifted` : ''}
+                {volume > 0 ? ` · ${formatVolume(volume, weightUnit)} lifted` : ''}
             </p>
 
             {w.plan && (

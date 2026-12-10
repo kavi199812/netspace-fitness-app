@@ -1,4 +1,6 @@
-// Labels and small helpers shared by the Workouts pages. Weights are in kg.
+// Labels and small helpers shared by the Workouts pages. DB weights are in kg; display adapts to unit.
+
+import { displayToKg, formatWeight } from './units';
 
 export const MUSCLES = [
     ['chest', 'Chest'],
@@ -51,16 +53,16 @@ export function fmtDuration(sec) {
     return s ? `${m} min ${s} s` : `${m} min`;
 }
 
-export function setText(tracking, s) {
+export function setText(tracking, s, unit = 'metric') {
     if (tracking === 'time') return fmtDuration(s.duration_sec ?? 0);
     if (tracking === 'reps') return `${s.reps} reps`;
 
-    return `${kg(s.weight_kg ?? 0)} kg × ${s.reps}`;
+    return `${formatWeight(s.weight_kg ?? 0, unit)} × ${s.reps}`;
 }
 
 /** Body to send for a set, or null if the numbers are missing/invalid for this exercise type. */
-export function setPayload(tracking, v) {
-    const weight = toNum(v.weight);
+export function setPayload(tracking, v, unit = 'metric') {
+    const weight = displayToKg(v.weight, unit);
     const reps = toNum(v.reps);
     const sec = toNum(v.sec);
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { addDays, prettyDate, shortDate, todayStr } from '../dates';
 import { Button, Field, Notice, Screen } from '../ui';
+import { cmToDisplay, displayToCm, displayToKg, formatLength, formatWeight, kgToDisplay, KG_TO_LB, useUnits } from '../units';
 
 const MEASUREMENTS = [
     ['waist_cm', 'Waist', 'W'],
@@ -14,10 +15,15 @@ const MEASUREMENTS = [
 
 const FIELDS = ['weight_kg', ...MEASUREMENTS.map(([k]) => k)];
 
-const toForm = (entry) => Object.fromEntries(FIELDS.map((k) => [k, entry?.[k] == null ? '' : String(entry[k])]));
-const num = (v) => (v.trim() === '' ? null : Number(v.replace(',', '.')));
-const kg = (n) => (Math.round(n * 10) / 10).toFixed(1);
-const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${kg(Math.abs(n))}`;
+const toForm = (entry, weightUnit, lengthUnit) =>
+    Object.fromEntries(
+        FIELDS.map((k) => [
+            k,
+            entry?.[k] == null ? '' : k === 'weight_kg' ? kgToDisplay(entry[k], weightUnit) : cmToDisplay(entry[k], lengthUnit),
+        ]),
+    );
+const dispW = (n, weightUnit) => (Math.round((weightUnit === 'lb' ? n * KG_TO_LB : n) * 10) / 10).toFixed(1);
+const signed = (n, weightUnit) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${dispW(Math.abs(n), weightUnit)}`;
 const daysBetween = (a, b) => (Date.parse(b) - Date.parse(a)) / 86400000;
 
 /** The newest weight and how it compares with the first and with a week ago. */
@@ -49,7 +55,7 @@ function Stat({ tint, label, value, unit = 'kg' }) {
 }
 
 /** Weight over time: a plain SVG line, no chart library. */
-function WeightChart({ entries }) {
+function WeightChart({ entries, weightUnit }) {
     const points = entries
         .filter((e) => e.weight_kg != null)
         .slice(0, 60)
@@ -74,7 +80,7 @@ function WeightChart({ entries }) {
 
     return (
         <div>
-            <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full" role="img" aria-label={`Weight from ${kg(values[0])} to ${kg(values[values.length - 1])} kg`}>
+            <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full" role="img" aria-label={`Weight from ${dispW(values[0], weightUnit)} to ${dispW(values[values.length - 1], weightUnit)} ${weightUnit}`}>
                 <path d={line} fill="none" stroke="var(--brand)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                 {points.map((p) => (
                     <circle key={p.id} cx={x(p)} cy={y(p)} r="3.5" fill="var(--surface)" stroke="var(--brand)" strokeWidth="2" />
@@ -83,7 +89,7 @@ function WeightChart({ entries }) {
             <div className="mt-1 flex justify-between text-xs text-faint">
                 <span>{shortDate(points[0].measured_on)}</span>
                 <span>
-                    {kg(min)} – {kg(max)} kg
+                    {dispW(min, weightUnit)} – {dispW(max, weightUnit)} {weightUnit}
                 </span>
                 <span>{shortDate(points[points.length - 1].measured_on)}</span>
             </div>
@@ -92,9 +98,10 @@ function WeightChart({ entries }) {
 }
 
 export default function BodyPage() {
+    const { weightUnit, lengthUnit } = useUnits();
     const [entries, setEntries] = useState(null);
     const [date, setDate] = useState(todayStr());
-    const [form, setForm] = useState(toForm(null));
+    const [form, setForm] = useState(() => toForm(null, weightUnit, lengthUnit));
     const [showMore, setShowMore] = useState(false);
     const [error, setError] = useState(null);
     const [saved, setSaved] = useState(false);
@@ -119,7 +126,7 @@ export default function BodyPage() {
         const existing = entries?.find((e) => e.measured_on === next);
 
         setDate(next);
-        setForm(toForm(existing));
+        setForm(toForm(existing, weightUnit, lengthUnit));
         setShowMore(!!existing && MEASUREMENTS.some(([k]) => existing[k] != null));
         setSaved(false);
         setError(null);
@@ -136,7 +143,12 @@ export default function BodyPage() {
         setError(null);
 
         try {
-            await api('/body', { method: 'POST', body: { measured_on: date, ...Object.fromEntries(FIELDS.map((k) => [k, num(form[k])])) } });
+            const payload = {
+                measured_on: date,
+                weight_kg: displayToKg(form.weight_kg, weightUnit),
+                ...Object.fromEntries(MEASUREMENTS.map(([k]) => [k, displayToCm(form[k], lengthUnit)])),
+            };
+            await api('/body', { method: 'POST', body: payload });
             await load();
             setSaved(true);
         } catch (err) {
@@ -178,16 +190,23 @@ export default function BodyPage() {
                     />
                 </div>
 
-                <Field label="Weight (kg)" inputMode="decimal" placeholder="e.g. 72.5" value={form.weight_kg} onChange={set('weight_kg')} error={fieldError('weight_kg')} />
+                <Field
+                    label={`Weight (${weightUnit})`}
+                    inputMode="decimal"
+                    placeholder={weightUnit === 'lb' ? 'e.g. 160' : 'e.g. 72.5'}
+                    value={form.weight_kg}
+                    onChange={set('weight_kg')}
+                    error={fieldError('weight_kg')}
+                />
 
                 <button type="button" onClick={() => setShowMore(!showMore)} aria-expanded={showMore} className="mb-4 text-sm font-semibold text-fg underline">
-                    {showMore ? 'Hide measurements' : '＋ Add measurements (cm)'}
+                    {showMore ? 'Hide measurements' : `＋ Add measurements (${lengthUnit})`}
                 </button>
 
                 {showMore && (
                     <div className="grid grid-cols-2 gap-x-3">
                         {MEASUREMENTS.map(([key, label]) => (
-                            <Field key={key} label={`${label} (cm)`} inputMode="decimal" value={form[key]} onChange={set(key)} error={fieldError(key)} />
+                            <Field key={key} label={`${label} (${lengthUnit})`} inputMode="decimal" value={form[key]} onChange={set(key)} error={fieldError(key)} />
                         ))}
                     </div>
                 )}
@@ -206,15 +225,15 @@ export default function BodyPage() {
                 <>
                     {summary && (
                         <div className="mb-5 grid grid-cols-3 gap-3">
-                            <Stat tint="bg-tint-mint" label="Now" value={kg(summary.latest.weight_kg)} />
-                            <Stat tint="bg-tint-peach" label="Last 7 days" value={summary.lastWeek == null ? '–' : signed(summary.lastWeek)} />
-                            <Stat tint="bg-tint-lilac" label="Since start" value={summary.sinceStart == null ? '–' : signed(summary.sinceStart)} />
+                            <Stat tint="bg-tint-mint" label="Now" value={dispW(summary.latest.weight_kg, weightUnit)} unit={weightUnit} />
+                            <Stat tint="bg-tint-peach" label="Last 7 days" value={summary.lastWeek == null ? '–' : signed(summary.lastWeek, weightUnit)} unit={weightUnit} />
+                            <Stat tint="bg-tint-lilac" label="Since start" value={summary.sinceStart == null ? '–' : signed(summary.sinceStart, weightUnit)} unit={weightUnit} />
                         </div>
                     )}
 
                     <section className="mb-5 rounded-3xl bg-surface p-5 shadow-sm shadow-black/5">
                         <h2 className="mb-3 font-semibold text-fg">Weight progress</h2>
-                        <WeightChart entries={entries} />
+                        <WeightChart entries={entries} weightUnit={weightUnit} />
                     </section>
 
                     <h2 className="mb-3 text-lg font-semibold text-fg">History</h2>
@@ -226,11 +245,11 @@ export default function BodyPage() {
                                 <button type="button" onClick={() => { pickDate(e.measured_on); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="min-w-0 flex-1 text-left" aria-label={`Edit ${prettyDate(e.measured_on)}`}>
                                     <div className="flex items-baseline gap-2">
                                         <span className="font-semibold text-fg">{prettyDate(e.measured_on)}</span>
-                                        {e.weight_kg != null && <span className="text-fg">{kg(e.weight_kg)} kg</span>}
+                                        {e.weight_kg != null && <span className="text-fg">{formatWeight(e.weight_kg, weightUnit)}</span>}
                                     </div>
                                     <div className="mt-0.5 text-xs text-muted">
                                         {MEASUREMENTS.filter(([k]) => e[k] != null)
-                                            .map(([k, label]) => `${label} ${e[k]}`)
+                                            .map(([k, label]) => `${label} ${formatLength(e[k], lengthUnit)}`)
                                             .join(' · ') || 'Weight only'}
                                     </div>
                                 </button>

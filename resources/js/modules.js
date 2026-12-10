@@ -18,6 +18,7 @@ export const MODULES = [
     { key: 'plan', title: 'Coach plan', description: 'Your weekly schedule', icon: 'plan', tint: 'mint', path: '/plan', status: 'ready' },
     { key: 'body', title: 'Body', description: 'Daily weight and measurements', icon: 'body', tint: 'lilac', path: '/body', status: 'ready' },
     { key: 'machines', title: 'Machine guide', description: 'Photo a machine, learn to use it', icon: 'machine', tint: 'mint', path: '/machines', status: 'ready' },
+    { key: 'supplements', title: 'Supplement guide', description: 'AI picks and global stores', icon: 'supplements', tint: 'lilac', path: '/supplements', status: 'ready' },
     { key: 'workouts', title: 'Workouts', description: 'Routines, sets and progress', icon: 'workouts', tint: 'peach', path: '/workouts', status: 'ready' },
     { key: 'requests', title: 'Requests', description: 'Approve or reject orders', icon: 'requests', tint: 'mint', path: '/admin', status: 'ready', adminOnly: true },
     { key: 'customers', title: 'Customers', description: 'Credits, suspend, reactivate', icon: 'customers', tint: 'lilac', path: '/admin/customers', status: 'ready', adminOnly: true },
